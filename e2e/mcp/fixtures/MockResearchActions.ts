@@ -121,3 +121,40 @@ export async function loadResearchSelectionAction(
     },
   };
 }
+
+export async function findFacebookResearchPagesAction(input: unknown) {
+  sessionStorage.setItem("research-page-lookup", JSON.stringify(input));
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  const params = new URLSearchParams(location.search);
+  if (params.has("lookupExpired"))
+    return {
+      ok: false,
+      error: "Meta research authorization has expired.",
+      errorCode: "expired",
+    };
+  if (params.has("lookupFail"))
+    return {
+      ok: false,
+      error:
+        "Meta has not granted access to this research request. Support reference: test-ref",
+      errorCode: "permissions",
+    };
+  return {
+    ok: true,
+    pages: params.has("lookupEmpty")
+      ? []
+      : [
+          {
+            id: "12345",
+            name: "Business Page",
+            url: "https://www.facebook.com/12345",
+          },
+          {
+            id: "67890",
+            name: "Another Page",
+            url: "https://www.facebook.com/67890",
+          },
+        ],
+    hasMore: false,
+  };
+}

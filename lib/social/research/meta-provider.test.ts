@@ -107,9 +107,9 @@ describe("bounded official Meta research", () => {
   });
   it.each([
     [190, "expired"],
-    [10, "access"],
-    [100, "access"],
-    [200, "access"],
+    [10, "permissions"],
+    [100, "configuration"],
+    [200, "permissions"],
     [4, "rate_limit"],
     [613, "rate_limit"],
     [2, "unavailable"],
@@ -325,7 +325,7 @@ describe("read-only research OAuth", () => {
         expect(error).toMatchObject({
           stage,
           providerCode: 200,
-          code: "access",
+          code: "permissions",
         });
         expect(JSON.stringify(error)).not.toContain("private-");
       }

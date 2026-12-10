@@ -6,7 +6,10 @@ export class SocialResearchError extends Error {
       | "rate_limit"
       | "unavailable"
       | "conflict"
-      | "configuration",
+      | "configuration"
+      | "invalid_input"
+      | "permissions"
+      | "not_found",
     message: string,
     public readonly providerCode?: number,
   ) {

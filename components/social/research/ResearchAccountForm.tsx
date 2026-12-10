@@ -19,14 +19,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { addResearchAccountAction } from "@/app/(authenticated)/app/social/research/actions";
+import type { FacebookResearchPage } from "@studio/contracts/social-research";
+import { FacebookResearchPagePicker } from "./FacebookResearchPagePicker";
+import { ResearchErrorAlert } from "./ResearchErrorAlert";
 import type { ResearchCategoryView } from "@studio/contracts/research-categories";
 
 export function ResearchAccountForm({
   categories = [],
   defaultCategoryId = null,
+  canManage = false,
 }: {
   categories?: ResearchCategoryView[];
   defaultCategoryId?: string | null;
+  canManage?: boolean;
 }) {
   const router = useRouter();
   const busy = useRef(false);
@@ -34,8 +39,22 @@ export function ResearchAccountForm({
   const [open, setOpen] = useState(false);
   const [platform, setPlatform] = useState("instagram");
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string>();
+  const [name, setName] = useState("");
+  const [customName, setCustomName] = useState(false);
+  const [facebookPage, setFacebookPage] = useState<FacebookResearchPage | null>(
+    null,
+  );
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        setFacebookPage(null);
+        setError(null);
+        setErrorCode(undefined);
+      }}
+    >
       <DialogTrigger render={<Button />}>
         <PlusIcon />
         Add research account
@@ -45,7 +64,8 @@ export function ResearchAccountForm({
           <DialogTitle>Follow an account’s work</DialogTitle>
           <DialogDescription>
             Save a public Facebook Page or professional Instagram account.
-            Adding an account does not fetch data or start monitoring.
+            Facebook Page search checks its identity with Meta. Saving an
+            account does not fetch posts or start monitoring.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -54,6 +74,8 @@ export function ResearchAccountForm({
             event.preventDefault();
             if (busy.current) return;
             busy.current = true;
+            setError(null);
+            setErrorCode(undefined);
             const data = new FormData(event.currentTarget);
             start(async () => {
               try {
@@ -69,9 +91,13 @@ export function ResearchAccountForm({
                 });
                 if (!result.ok) {
                   setError(result.error);
+                  setErrorCode(result.errorCode);
                   return;
                 }
                 setOpen(false);
+                setFacebookPage(null);
+                setName("");
+                setCustomName(false);
                 router.push(`/app/social/research?account=${result.id}`);
                 router.refresh();
               } catch {
@@ -88,7 +114,12 @@ export function ResearchAccountForm({
               id="research-platform"
               name="platform"
               value={platform}
-              onValueChange={setPlatform}
+              onValueChange={(value) => {
+                setPlatform(value);
+                setFacebookPage(null);
+                setError(null);
+                setErrorCode(undefined);
+              }}
               disabled={pending}
             >
               <SelectItem value="instagram">Instagram</SelectItem>
@@ -100,34 +131,47 @@ export function ResearchAccountForm({
             <Input
               id="research-name"
               name="name"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setCustomName(true);
+              }}
               required
               maxLength={160}
               disabled={pending}
               placeholder="A business or creator you learn from"
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="research-identifier">
-              {platform === "facebook"
-                ? "Numeric Facebook Page ID"
-                : "Instagram username"}
-            </Label>
-            <Input
-              id="research-identifier"
-              name="identifier"
-              required
-              maxLength={100}
+          {platform === "facebook" ? (
+            <FacebookResearchPagePicker
+              canManage={canManage}
               disabled={pending}
-              placeholder={
-                platform === "facebook" ? "123456789012345" : "@accountname"
-              }
+              value={facebookPage}
+              onChange={(page) => {
+                setFacebookPage(page);
+                if (page && (!customName || !name.trim()))
+                  setName(page.name.slice(0, 160));
+                setError(null);
+                setErrorCode(undefined);
+              }}
             />
-            <p className="text-xs text-muted-foreground">
-              {platform === "facebook"
-                ? "Use the Page’s numeric ID from its About / Page transparency information. Personal profiles are not supported."
-                : "Public Business and Creator accounts only. Consumer and private accounts are not supported."}
-            </p>
-          </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="research-identifier">Instagram username</Label>
+              <Input
+                id="research-identifier"
+                name="identifier"
+                required
+                maxLength={100}
+                disabled={pending}
+                placeholder="@accountname"
+              />
+              <p className="text-xs text-muted-foreground">
+                Public Business and Creator accounts only. Consumer and private
+                accounts are not supported.
+              </p>
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="new-account-category">Category</Label>
             <FormSelect
@@ -158,9 +202,7 @@ export function ResearchAccountForm({
             />
           </div>
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
+            <ResearchErrorAlert message={error} errorCode={errorCode} />
           ) : null}
           <DialogFooter>
             <Button
@@ -171,7 +213,10 @@ export function ResearchAccountForm({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              disabled={pending || (platform === "facebook" && !facebookPage)}
+            >
               {pending ? (
                 <Loader2Icon className="animate-spin" />
               ) : (

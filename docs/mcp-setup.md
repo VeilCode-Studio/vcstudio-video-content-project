@@ -1,5 +1,9 @@
 # VCStudio MCP v1 setup and verification
 
+## Facebook research lookup - 10 December 2026 (local implementation)
+
+MCP 1.5.1 adds `find_research_facebook_pages` (65 registered tools, 63 assistant-callable). Owner/editor connections use existing Read consent to look up a Page link, username, name or known ID, then confirm a returned candidate before adding its canonical numeric ID. The same service powers the browser Page picker. No scraping, account creation, post refresh, paid analysis or additional OAuth scope is involved. Empty results and Meta access restrictions remain explicit. Refresh tool discovery after deployment. See [Page lookup and error recovery](social-account-research.md#facebook-page-finder-and-error-recovery).
+
 ## Pinterest extension - 21 November 2026 (Production Trial)
 
 MCP 1.5.0 adds Read tool `get_pinterest_boards` and Pinterest fields on existing Social draft/publication tools (64 registered, 62 assistant-visible). It preserves existing publishing autonomy and scopes. `features.pinterestPublishing` stays false while app approval, credentials or enablement are pending. Refresh tool discovery to expose the new board tool. No live Pinterest connection or Pin has been tested. See [Pinterest setup and limits](pinterest-publishing.md).

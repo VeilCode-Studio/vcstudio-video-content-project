@@ -8,7 +8,9 @@ import {
 import {
   researchAccountInputSchema,
   researchKeywordInputSchema,
+  facebookResearchLookupInputSchema,
 } from "@studio/contracts/social-research";
+import { findFacebookResearchPages } from "@/lib/social/research/facebook-page-lookup";
 import { loadResearchKeywords } from "@/lib/social/research/keyword-service";
 import {
   prepareResearchAnalysisInput,
@@ -72,6 +74,18 @@ async function requireSavedAccount(ctx: McpContext, id: string) {
   return row;
 }
 export function registerResearchTools(register: McpToolRegistrar) {
+  register(
+    "find_research_facebook_pages",
+    "Find public Facebook Pages by Page homepage link, username, name or known numeric ID. Returns at most ten identity candidates to confirm before add_research_account. Meta permission restrictions still apply; no scraping, account creation, post refresh or paid analysis.",
+    "vcstudio:read",
+    mcpWorkspaceInput.extend(facebookResearchLookupInputSchema.shape),
+    true,
+    async (ctx, p) => {
+      enabled();
+      requireResearchEditor(ctx);
+      return safe(() => findFacebookResearchPages(ctx.workspaceId, p));
+    },
+  );
   register(
     "get_research_keywords",
     "Research caption keywords, hashtags and phrases across the latest saved observations of up to 20 active accounts (25 posts each). Optional media mode reuses completed transcripts and quoted evidence, never starts paid analysis. Returns frequency, available engagement, source posts, dates, coverage and limitations. Not a live Meta-wide search, search volume or proof of causality. Read-only; no approval required.",
@@ -202,7 +216,7 @@ export function registerResearchTools(register: McpToolRegistrar) {
   );
   register(
     "add_research_account",
-    "Save a public Page ID or professional Instagram username to the research watchlist. Does not fetch data, follow an external account or grant Meta access. Do not add duplicates.",
+    "Save a public Page ID or professional Instagram username to the research watchlist. Use find_research_facebook_pages to resolve a Facebook link/name and confirm the Page before adding its returned ID. Does not fetch posts, follow an external account or grant Meta access. Do not add duplicates.",
     "vcstudio:edit",
     mcpMutationInput.extend({ account: researchAccountInputSchema }),
     false,

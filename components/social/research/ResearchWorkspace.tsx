@@ -40,6 +40,7 @@ import type {
   ResearchSnapshotView,
   ResearchAuthorizationFailure,
 } from "@studio/contracts/social-research";
+import { ResearchErrorAlert } from "./ResearchErrorAlert";
 import { ResearchConnectionPanel } from "./ResearchConnectionPanel";
 import { ResearchAccountForm } from "./ResearchAccountForm";
 import { ResearchSnapshotPanel } from "./ResearchSnapshotPanel";
@@ -86,6 +87,7 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
   const requestId = useRef<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [errorCode, setErrorCode] = useState<string>();
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [source, setSource] = useState(props.connection.sources[0]?.id ?? "");
   const sourceId = props.connection.sources.some((item) => item.id === source)
@@ -149,6 +151,7 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
           ) : null}
           {props.enabled && props.canResearch ? (
             <ResearchAccountForm
+              canManage={props.canManage}
               categories={categories}
               defaultCategoryId={
                 categoryFilter === "all" || categoryFilter === "uncategorized"
@@ -431,6 +434,7 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
                       if (busy.current) return;
                       busy.current = true;
                       setError(false);
+                      setErrorCode(undefined);
                       setMessage(
                         "Requesting up to 25 exposed posts from Meta…",
                       );
@@ -450,6 +454,7 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
                           if (!result.ok) {
                             setError(true);
                             setMessage(result.error);
+                            setErrorCode(result.errorCode);
                             router.refresh();
                             return;
                           }
@@ -489,20 +494,22 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
                   worker or paid AI request.
                 </p>
                 {message ? (
-                  <p
-                    role={error ? "alert" : "status"}
-                    aria-live="polite"
-                    className={`rounded-xl border p-3 text-sm ${error ? "border-destructive/30 text-destructive" : "bg-accent/40"}`}
-                  >
-                    {message}
-                  </p>
+                  error ? (
+                    <ResearchErrorAlert
+                      message={message}
+                      errorCode={errorCode}
+                      canManage={props.canManage}
+                    />
+                  ) : (
+                    <p role="status" className="rounded-xl border p-4 text-sm">
+                      {message}
+                    </p>
+                  )
                 ) : selected.lastError ? (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm"
-                  >
-                    {selected.lastError}
-                  </p>
+                  <ResearchErrorAlert
+                    message={selected.lastError}
+                    canManage={props.canManage}
+                  />
                 ) : null}
               </header>
               {snapshot ? (
@@ -602,12 +609,14 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
                 <div className="app-panel flex flex-col items-start gap-3 rounded-2xl border border-dashed">
                   <BinocularsIcon className="size-8 text-muted-foreground" />
                   <h3 className="font-semibold">
-                    Your first observation starts here
+                    {error || selected.lastError
+                      ? "No observation was saved"
+                      : "Your first observation starts here"}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Authorize research, then refresh this account. If Meta
-                    blocks access, we will show the reason rather than inventing
-                    a report.
+                    {error || selected.lastError
+                      ? "This account is saved. Resolve the issue above, then refresh it again. Finding or saving a Page does not grant access to its posts."
+                      : "Authorize research, then refresh this account. If Meta blocks access, we will show the reason rather than inventing a report."}
                   </p>
                 </div>
               )}
@@ -641,6 +650,7 @@ export function ResearchWorkspace(initialProps: ResearchWorkspaceProps) {
                             if (!result.ok) {
                               setError(true);
                               setMessage(result.error);
+                              setErrorCode(result.errorCode);
                               setArchiveOpen(false);
                               return;
                             }

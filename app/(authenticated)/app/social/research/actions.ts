@@ -1,8 +1,19 @@
 "use server";
 
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import {
+  RateLimitExceededError,
+  WorkspacePermissionDeniedError,
+  WorkspaceAccessDeniedError,
+} from "@/lib/domain/errors";
 import { loadResearchSelection } from "@/lib/social/research/selection";
-import type { ResearchSelectionResult } from "@studio/contracts/social-research";
+import type {
+  ResearchSelectionResult,
+  FacebookResearchLookupResult,
+} from "@studio/contracts/social-research";
+import { facebookResearchLookupInputSchema } from "@studio/contracts/social-research";
+import { findFacebookResearchPages } from "@/lib/social/research/facebook-page-lookup";
 import { revalidatePath } from "next/cache";
 import {
   researchAccountInputSchema,
@@ -88,7 +99,7 @@ export async function loadResearchSelectionAction(
 
 export type ResearchActionResult =
   | { ok: true; id?: string; sourceCount?: number }
-  | { ok: false; error: string };
+  | { ok: false; error: string; errorCode?: string };
 async function context(ownerOnly = false) {
   if (!isSocialResearchEnabled())
     throw new SocialResearchError(
@@ -107,15 +118,52 @@ async function context(ownerOnly = false) {
   );
   return result;
 }
-function failure(error: unknown): ResearchActionResult {
+function failure(error: unknown): Extract<ResearchActionResult, { ok: false }> {
+  if (
+    error instanceof WorkspacePermissionDeniedError ||
+    error instanceof WorkspaceAccessDeniedError
+  )
+    return {
+      ok: false,
+      error:
+        "Your current workspace role does not permit this research action. Ask a workspace owner to review your access.",
+      errorCode: "access",
+    };
+  if (error instanceof RateLimitExceededError)
+    return {
+      ok: false,
+      error:
+        "This workspace has reached its research request limit. Wait before trying again; your saved observations are unchanged.",
+      errorCode: "rate_limit",
+    };
   if (error instanceof SocialResearchError)
-    return { ok: false, error: error.message };
-  console.error("SOCIAL_RESEARCH_ACTION_FAILED");
+    return { ok: false, error: error.message, errorCode: error.code };
+  const reference = randomUUID();
+  console.error("SOCIAL_RESEARCH_ACTION_FAILED", { reference });
   return {
     ok: false,
-    error:
-      "This action could not finish. Check your workspace permissions and try again.",
+    error: `This action could not finish. Your saved research is unchanged. Try again or share this reference with the workspace owner. Support reference: ${reference}`,
   };
+}
+export async function findFacebookResearchPagesAction(
+  input: unknown,
+): Promise<FacebookResearchLookupResult> {
+  const parsed = facebookResearchLookupInputSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Enter a Page link or name.",
+      errorCode: "invalid_input",
+    };
+  try {
+    const auth = await context();
+    return await findFacebookResearchPages(
+      auth.activeMembership.workspaceId,
+      parsed.data,
+    );
+  } catch (error) {
+    return failure(error);
+  }
 }
 export async function addResearchAccountAction(
   input: unknown,

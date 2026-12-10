@@ -253,11 +253,21 @@ test("add-account dialog saves the Facebook Page id with clear manual-refresh se
   await page.goto("/research.html");
   await page.getByRole("button", { name: "Add research account" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Adding an account does not fetch data");
+  await expect(dialog).toContainText("Saving an account does not fetch posts");
   await dialog.getByRole("combobox", { name: "Platform" }).click();
   await page.getByRole("option", { name: "Facebook", exact: true }).click();
   await dialog.getByLabel("Account label").fill("Business Page");
-  await dialog.getByLabel("Numeric Facebook Page ID").fill("12345");
+  await dialog
+    .getByLabel("Facebook Page link or name")
+    .fill("https://facebook.com/BusinessPage");
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Find Page", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Finding Pages/ }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: /Business Page https/ }).click();
   await dialog.getByRole("button", { name: "Save account" }).click();
   await expect(dialog).not.toBeVisible();
   expect(
@@ -442,4 +452,108 @@ test("preview failure preserves observations and retries; broken links have reco
   await expect(
     page.getByRole("button", { name: "Load media previews", exact: true }),
   ).toBeDisabled();
+});
+
+test("Facebook lookup failures preserve user input and never save an account", async ({
+  page,
+}) => {
+  await page.goto("/research.html?lookupFail=1");
+  await page.getByRole("button", { name: "Add research account" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Platform" }).click();
+  await page.getByRole("option", { name: "Facebook", exact: true }).click();
+  await dialog.getByLabel("Account label").fill("My competitor");
+  await dialog
+    .getByLabel("Facebook Page link or name")
+    .fill("facebook.com/example");
+  await dialog.getByRole("button", { name: "Find Page", exact: true }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Meta research access is restricted" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("test-ref");
+  await expect(dialog.getByLabel("Account label")).toHaveValue("My competitor");
+  await expect(dialog.getByLabel("Facebook Page link or name")).toHaveValue(
+    "facebook.com/example",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("research-added")),
+  ).toBeNull();
+});
+test("editing the Facebook lookup clears a confirmed Page and prevents stale saving", async ({
+  page,
+}) => {
+  await page.goto("/research.html");
+  await page.getByRole("button", { name: "Add research account" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Platform" }).click();
+  await page.getByRole("option", { name: "Facebook", exact: true }).click();
+  await dialog.getByLabel("Facebook Page link or name").fill("Studio");
+  await dialog.getByRole("button", { name: "Find Page", exact: true }).click();
+  await dialog.getByRole("button", { name: /Business Page https/ }).click();
+  await expect(dialog.getByLabel("Account label")).toHaveValue("Business Page");
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeEnabled();
+  await dialog.getByLabel("Facebook Page link or name").fill("Different Page");
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Find Page", exact: true }).click();
+  await dialog.getByRole("button", { name: /Business Page https/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Add research account" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Save account" }),
+  ).toBeDisabled();
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`Facebook Page picker fits mobile in ${theme} and reports empty matches`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/research.html?theme=${theme}&lookupEmpty=1`);
+    await page.getByRole("button", { name: "Add research account" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Platform" }).click();
+    await page.getByRole("option", { name: "Facebook", exact: true }).click();
+    await dialog.getByLabel("Facebook Page link or name").fill("Missing Page");
+    await dialog
+      .getByRole("button", { name: "Find Page", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("No matching Pages were returned by Meta.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Save account" }),
+    ).toBeDisabled();
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath(`facebook-picker-${theme}.png`),
+    });
+  });
+}
+test("expired lookup shows a reconnect action only for the workspace owner", async ({
+  page,
+}) => {
+  await page.goto("/research.html?lookupExpired=1");
+  await page.getByRole("button", { name: "Add research account" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Platform" }).click();
+  await page.getByRole("option", { name: "Facebook", exact: true }).click();
+  await dialog.getByLabel("Facebook Page link or name").fill("Studio");
+  await dialog.getByRole("button", { name: "Find Page", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Reconnect research access" }),
+  ).toHaveAttribute("href", "/api/social/research/authorize");
 });

@@ -1,3 +1,6 @@
+vi.mock("@/lib/social/research/facebook-page-lookup", () => ({
+  findFacebookResearchPages: m.researchLookup,
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const m = vi.hoisted(() => ({
@@ -19,6 +22,7 @@ const m = vi.hoisted(() => ({
   researchSummaries: vi.fn(),
   researchAnalyses: vi.fn(),
   keywords: vi.fn(),
+  researchLookup: vi.fn(),
 }));
 vi.mock("@/lib/mcp/context", () => ({ authorizeMcp: m.authorize }));
 vi.mock("@/lib/social/research/keyword-service", () => ({
@@ -142,6 +146,39 @@ async function client() {
   return instance;
 }
 describe("real MCP SDK interoperability", () => {
+  it("resolves Facebook links through the shared scoped service and blocks viewer lookup", async () => {
+    const api = await client();
+    m.researchLookup.mockResolvedValue({
+      ok: true,
+      pages: [
+        { id: "123", name: "Studio", url: "https://www.facebook.com/123" },
+      ],
+      hasMore: false,
+    });
+    const result = await api.callTool({
+      name: "find_research_facebook_pages",
+      arguments: {
+        workspaceId: mcpIds.workspace,
+        query: "https://facebook.com/Studio",
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(m.researchLookup).toHaveBeenCalledWith(
+      mcpIds.workspace,
+      expect.objectContaining({ query: "https://facebook.com/Studio" }),
+    );
+    m.researchLookup.mockClear();
+    m.authorize.mockResolvedValue({
+      ...ctx,
+      membership: { ...ctx.membership, role: "viewer" },
+    });
+    const denied = await api.callTool({
+      name: "find_research_facebook_pages",
+      arguments: { workspaceId: mcpIds.workspace, query: "Studio" },
+    });
+    expect(denied.isError).toBe(true);
+    expect(m.researchLookup).not.toHaveBeenCalled();
+  });
   it("authorizes saved keyword reads with Read only and forwards bounded filters without execution", async () => {
     m.keywords.mockResolvedValue({
       terms: [],
@@ -328,7 +365,7 @@ describe("real MCP SDK interoperability", () => {
 
   it("publishes explicit OAuth metadata for all 64 tools without exposing UI approvals to the model", async () => {
     const tools = (await (await client()).listTools()).tools;
-    expect(tools).toHaveLength(64);
+    expect(tools).toHaveLength(65);
     expect(
       tools.filter(
         (tool) =>
@@ -350,6 +387,7 @@ describe("real MCP SDK interoperability", () => {
         tools.find((tool) => tool.name === name)?._meta?.securitySchemes,
       ).toEqual([{ type: "oauth2", scopes: ["vcstudio:generate"] }]);
     for (const name of [
+      "find_research_facebook_pages",
       "get_research_keywords",
       "list_research_accounts",
       "get_research_account",

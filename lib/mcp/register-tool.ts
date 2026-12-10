@@ -119,6 +119,7 @@ export function createToolRegistrar(
             name === "import_asset" ||
             [
               "get_research_media",
+              "find_research_facebook_pages",
               "refresh_research_account",
               "execute_research_analysis",
             ].includes(name),

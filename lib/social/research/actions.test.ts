@@ -1,3 +1,6 @@
+vi.mock("./facebook-page-lookup", () => ({
+  findFacebookResearchPages: mocks.lookup,
+}));
 vi.mock("./selection", () => ({ loadResearchSelection: mocks.selection }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -14,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   previews: vi.fn(),
   selection: vi.fn(),
+  lookup: vi.fn(),
 }));
 vi.mock("@/lib/auth/workspace-context", () => ({
   getAuthenticatedWorkspaceContext: mocks.context,
@@ -41,6 +45,7 @@ vi.mock("@/lib/audit/record-audit-event", () => ({
   recordAuditEvent: mocks.audit,
 }));
 import {
+  findFacebookResearchPagesAction,
   addResearchAccountAction,
   archiveResearchAccountAction,
   disconnectResearchAction,
@@ -319,4 +324,26 @@ describe("stable research selection reads", () => {
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toContain("password");
   });
+});
+
+it("scopes Page lookup to the authorized workspace and blocks viewers before calling Meta", async () => {
+  mocks.lookup.mockResolvedValue({ ok: true, pages: [], hasMore: false });
+  expect(
+    await findFacebookResearchPagesAction({
+      query: "Studio",
+      workspaceId: "forged",
+    }),
+  ).toMatchObject({ ok: true });
+  expect(mocks.lookup).toHaveBeenCalledWith(workspaceId, { query: "Studio" });
+  mocks.lookup.mockClear();
+  mocks.context.mockResolvedValue(auth("viewer"));
+  expect(
+    await findFacebookResearchPagesAction({ query: "Studio" }),
+  ).toMatchObject({ ok: false });
+  expect(mocks.lookup).not.toHaveBeenCalled();
+  mocks.context.mockResolvedValue(null);
+  expect(
+    await findFacebookResearchPagesAction({ query: "Studio" }),
+  ).toMatchObject({ ok: false });
+  expect(mocks.lookup).not.toHaveBeenCalled();
 });

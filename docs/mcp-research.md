@@ -1,5 +1,7 @@
 # MCP account research and media analysis
 
+December 2026 local update: MCP 1.5.1 adds `find_research_facebook_pages`, sharing the UI's bounded official Facebook Page link/name lookup. Confirm a candidate before saving its numeric ID. Existing Read consent and owner/editor capability apply; Page discovery does not prove post access. Total: 65 registered tools, 63 assistant-callable. See [lookup and errors](social-account-research.md#facebook-page-finder-and-error-recovery). This update is not deployed yet.
+
 ## Saved keyword extension — 19 November 2026
 
 Version 1.4.1 adds `get_research_keywords` (63 registered tools/61 assistant-callable). This read-only shared service analyzes the latest saved captions and optionally completed factual media evidence, without refreshing Meta or charging for analysis. Existing Read consent and workspace access apply. See [keyword research and limits](social-keyword-research.md); live hashtag discovery remains unconfigured. Historical release verification below refers to 1.4.0.

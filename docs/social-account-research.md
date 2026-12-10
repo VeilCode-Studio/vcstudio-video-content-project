@@ -1,5 +1,19 @@
 # Facebook and Instagram account research
 
+## Facebook Page finder and error recovery
+
+The 10 December 2026 update is implemented locally, pending deployment. The Facebook form accepts a public Page homepage link, username or display name. **Find Page** performs one explicit, rate-limited official `pages/search` request, returning at most ten identity candidates. Homepage links become search terms; Meta is not guaranteed to match every username. Use the displayed Page name if a link search returns no matches. Known numeric links/IDs are inspected using Page-specific metadata. Personal profiles, post/Reel/group/share links, foreign hosts and credential-bearing URLs are rejected. User-provided URLs and provider paging links are never fetched or followed.
+
+Choose the correct Page before saving. Its label is prefilled unless customized; changing the query, switching platforms or closing the dialog invalidates the choice. Only the selected canonical numeric identity is saved, preserving existing uniqueness, tenant constraints, category behavior and historical observations. Saving does not fetch posts, authorize additional Meta access or start monitoring. Empty search results do not prove the Page does not exist, and finding a Page does not establish permission to read its posts.
+
+The same workspace-scoped service is available to owner/editor MCP connections as `find_research_facebook_pages` with existing Read permission. Pass `workspaceId` and `query`; confirm an identity candidate, then use its returned `id` with `add_research_account`. MCP 1.5.1 has 65 registered tools, including two app-only approvals (63 assistant-callable). Refresh client tool discovery after deployment; no new OAuth scope is required.
+
+Errors distinguish expired authorization (owner reconnect action), Meta permission/App Review restrictions, ambiguous missing-or-restricted accounts, invalid links, API configuration errors, rate limits and temporary failures. Meta code 100 is not automatically blamed on the user's Page ID; subcode 33 remains ambiguous about existence versus access. Safe provider trace identifiers are displayed when available; unexpected action errors get a local support reference without logging raw tokens, URLs or provider messages. Stored legacy errors also receive actionable headings. Existing observations remain visible after refresh failures, and no failed refresh is presented as an empty success.
+
+Meta's [Page search requirements](https://developers.facebook.com/documentation/pages-api/search-pages) and [Page read requirements](https://developers.facebook.com/docs/graph-api/reference/page/) still apply. The UI cannot grant Page Public Content Access, bypass App Review, or make restricted/private content available. This update adds no database migration, environment variable, dependency, paid request, worker deployment or recurring task.
+
+Local verification: 254 Vitest tests (including isolated PostgreSQL and real MCP SDK integration) and all 38 mocked Playwright research journeys passed. A targeted repeat checks cancel/reopen invalidation. Light/Dark mobile screenshots were reviewed. Formatting, explicit TypeScript, environment placement and lint (three existing warnings) passed. The default local Turbopack build could not download the existing Google Fonts; `npm run build -- --webpack` passed compilation, TypeScript, static-page generation and tracing without changing fonts or application configuration. No live Meta request was used to claim provider approval.
+
 ## Delivery status
 
 Core research, authorization, source recovery and permanent deletion are live. A real Instagram Business Discovery observation has succeeded; this does not establish universal public-content access. On-demand media previews passed local validation with isolated PostgreSQL, mocked Meta responses and browser fixtures; live media availability remains dependent on Meta responses.

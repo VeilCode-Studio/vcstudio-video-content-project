@@ -18,6 +18,18 @@ export type ResearchAuthorizationFailure = z.infer<
 export const researchPlatformSchema = z.enum(["facebook", "instagram"]);
 export type ResearchPlatform = z.infer<typeof researchPlatformSchema>;
 
+export const facebookResearchLookupInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2, "Enter a Facebook Page link or name.")
+    .max(500),
+});
+export type FacebookResearchPage = { id: string; name: string; url: string };
+export type FacebookResearchLookupResult =
+  | { ok: true; pages: FacebookResearchPage[]; hasMore: boolean }
+  | { ok: false; error: string; errorCode?: string };
+
 export const deleteResearchAccountInputSchema = z.object({
   accountId: z.uuid(),
   version: z.number().int().positive(),
