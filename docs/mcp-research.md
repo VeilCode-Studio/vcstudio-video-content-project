@@ -1,6 +1,6 @@
 # MCP account research and media analysis
 
-December 2026 local update: MCP 1.5.1 adds `find_research_facebook_pages`, sharing the UI's bounded official Facebook Page link/name lookup. Confirm a candidate before saving its numeric ID. Existing Read consent and owner/editor capability apply; Page discovery does not prove post access. Total: 65 registered tools, 63 assistant-callable. See [lookup and errors](social-account-research.md#facebook-page-finder-and-error-recovery). This update is not deployed yet.
+December 2026 released update: MCP 1.5.1 adds `find_research_facebook_pages`, sharing the UI's bounded official Facebook Page link/name lookup. Confirm a candidate before saving its numeric ID. Existing Read consent and owner/editor capability apply; Page discovery does not prove post access. Total: 65 registered tools, 63 assistant-callable. See [lookup and errors](social-account-research.md#facebook-page-finder-and-error-recovery). Released `855abb2` is live on the canonical domain; authenticated MCP read-back confirms 1.5.1 and the new required tool. Refresh client tool discovery.
 
 ## Saved keyword extension — 19 November 2026
 
